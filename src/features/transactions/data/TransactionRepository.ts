@@ -15,7 +15,7 @@ export class TransactionRepository {
   }): Promise<Transaction> {
     const id = Crypto.randomUUID();
     const now = Date.now();
-    const note = data.note ?? null;
+    const note = data.note?.trim() || null;
     const owner_id = data.owner_id ?? null;
 
     await this.db.runAsync(
@@ -45,7 +45,13 @@ export class TransactionRepository {
     };
   }
 
-  async list(filters?: { type?: TransactionType; category?: string; startDate?: string; endDate?: string }): Promise<Transaction[]> {
+  async list(filters?: {
+    type?: TransactionType;
+    category?: string;
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+  }): Promise<Transaction[]> {
     let query = 'SELECT * FROM transactions WHERE 1=1';
     const params: (string | number)[] = [];
 
@@ -67,6 +73,11 @@ export class TransactionRepository {
     }
 
     query += ' ORDER BY date DESC, created_at DESC';
+
+    if (typeof filters?.limit === 'number') {
+      query += ' LIMIT ?';
+      params.push(filters.limit);
+    }
 
     const result = await this.db.getAllAsync<Transaction>(query, ...params);
     return result;
@@ -106,5 +117,42 @@ export class TransactionRepository {
 
   async delete(id: string): Promise<void> {
     await this.db.runAsync('DELETE FROM transactions WHERE id = ?', id);
+  }
+
+  async getById(id: string): Promise<Transaction | null> {
+    const row = await this.db.getFirstAsync<Transaction>(
+      'SELECT * FROM transactions WHERE id = ?',
+      id
+    );
+    return row ?? null;
+  }
+
+  async updateTransaction(
+    id: string,
+    updates: {
+      amount: number;
+      category: string;
+      note?: string | null;
+      date: string;
+    }
+  ): Promise<void> {
+    const now = Date.now();
+    const note = updates.note?.trim() || null;
+
+    const result = await this.db.runAsync(
+      `UPDATE transactions 
+       SET amount = ?, category = ?, note = ?, date = ?, updated_at = ? 
+       WHERE id = ?`,
+      updates.amount,
+      updates.category,
+      note,
+      updates.date,
+      now,
+      id
+    );
+
+    if (result.changes === 0) {
+      throw new Error(`Transaction with id ${id} not found`);
+    }
   }
 }
