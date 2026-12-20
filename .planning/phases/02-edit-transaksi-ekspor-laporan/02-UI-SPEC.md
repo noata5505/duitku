@@ -1,7 +1,8 @@
 ---
 phase: "02"
 slug: "edit-transaksi-ekspor-laporan"
-status: draft
+status: approved
+reviewed_at: "2026-12-20"
 shadcn_initialized: false
 preset: none
 created: "2026-12-20"
@@ -25,7 +26,7 @@ created: "2026-12-20"
 | Icon library | `@expo/vector-icons` 15.1.1 — Ionicons only (no emoji icons) |
 | Font | System default (`System` / Roboto on Android); no custom font loaded |
 
-Dependencies touched by this phase (not UI registries): `expo-file-system` 58.0.18 is already installed; `expo-sharing` is **not yet installed** and must be added via `npx expo install expo-sharing` (Expo SDK 58 recommended `~58.0.24`; included in Expo Go). On SDK 58 use the `File`/`Directory`/`Paths` API from `expo-file-system` — legacy top-level fs helpers are deprecated and throw at runtime.
+Dependencies touched by this phase (not UI registries): `expo-file-system` 58.0.18 is present in the lockfile/node_modules only transitively and is **not declared** in `package.json`; declare both native modules explicitly with `npx expo install expo-file-system expo-sharing` (`expo-sharing` SDK 58 aligned `~58.0.24`; both included in Expo Go). On SDK 58 use the `File`/`Directory`/`Paths` API from `expo-file-system` — legacy top-level fs helpers are deprecated and throw at runtime.
 
 ---
 
@@ -45,7 +46,7 @@ This table is a non-exhaustive list of known-good components the project provide
 | RecentTransactionsList | `@/features/transactions/components/RecentTransactionsList` | Dashboard "Transaksi Terbaru" card (surface card, padding 16). **Extend in Phase 2** to pass `onEdit` through to `TransactionRow`. |
 | SummaryCard | `@/features/transactions/components/SummaryCard` | Dashboard summary card. Unchanged. |
 
-Non-component helpers reused: `confirmDeleteTransaction` (`src/features/transactions/components/confirmation.ts`, native `Alert.alert`), `formatIDR` (`src/utils/currency.ts`), `getLocalTodayDate`/`isValidDateString` (`src/utils/date.ts`), `validateAmount` (`src/utils/validation.ts`), `EXPORT`/`INCOME_CATEGORIES` from `src/types/transaction.ts`.
+Non-component helpers reused: `confirmDeleteTransaction` (`src/features/transactions/components/confirmation.ts`, native `Alert.alert`), `formatIDR` (`src/utils/currency.ts`), `getLocalTodayDate`/`isValidDateString` (`src/utils/date.ts`), `validateAmount` (`src/utils/validation.ts`), `INCOME_CATEGORIES`/`EXPENSE_CATEGORIES` from `src/types/transaction.ts`.
 
 ---
 
@@ -53,6 +54,7 @@ Non-component helpers reused: `confirmDeleteTransaction` (`src/features/transact
 
 ### A. Edit Transaksi (route: `src/app/transactions/edit.tsx`)
 
+- **Visual anchor:** the `AmountInput` amount (`displayLarge` 32) is the dominant element of the screen; the header type badge, fields, and secondary controls never compete with it.
 - **Entry points:** Edit icon button on every `TransactionRow` in `TransactionListScreen` and Dashboard's `RecentTransactionsList`. Tapping calls `router.push({ pathname: '/transactions/edit', params: { id: transaction.id } })`. The new route reads `id` via `useLocalSearchParams` and renders the shared form (`AddTransactionScreen` extended with an edit-mode prop such as `transactionId: string`; existing create routes `add-income` / `add-expense` stay unchanged).
 - **Layout (identical shell to AddTransactionScreen):** `KeyboardAvoidingView behavior="padding"` flex 1 `colors.background`; `ScrollView` with `keyboardShouldPersistTaps="handled"`; content paddingTop `safeAreaInsets.top + spacing.lg` (16), paddingBottom `safeAreaInsets.bottom + spacing.xl` (24), paddingHorizontal `layout.screenPadding` (16); container `maxWidth: layout.maxContentWidth` (800), centered, gap `spacing.lg` (16).
 - **Header:** `ScreenHeader` with title `heading` 20 SemiBold — **"Edit Pemasukan"** (income) or **"Edit Pengeluaran"** (expense). `right` slot: non-pressable type badge pill (radius 20, paddingH `md` 12, paddingV `xs` 4, bg `incomeSurface`/`expenseSurface`, `label` text in `income`/`expense`, text **"Masuk"** / **"Keluar"**). The transaction type is immutable — no toggle, no chip, not a button. Category options are locked to the original type: income → `gaji pokok`, `freelance`, `orang tua`, `lainnya`; expense → `kebutuhan`, `self-reward`, `tagihan`, `lainnya`.
@@ -63,8 +65,8 @@ Non-component helpers reused: `confirmDeleteTransaction` (`src/features/transact
   4. **"Tanggal (YYYY-MM-DD)"** → existing `textInput` style (subheading 16, minHeight 48, bg `background`, border `border`, radius 12), prefilled `transaction.date`, `maxLength={10}`, placeholder `"YYYY-MM-DD"`.
   5. **"Catatan (Opsional)"** → existing multiline `textInput` style + `textArea` (minHeight 96, `textAlignVertical: 'top'`), prefilled `transaction.note ?? ''`, placeholder `"Keterangan tambahan..."`, `maxLength={200}`.
   6. Primary CTA: Pressable minHeight 48, radius 12, bg `accent` (`accentPressed` when pressed, opacity 0.6 when disabled), centered `subheading` 16 white weight 600; idle copy **"Simpan Perubahan"**, submitting copy **"Menyimpan..."**; `disabled={isSubmitting}`; `accessibilityRole="button"`, `accessibilityState={{ disabled: isSubmitting }}`, `accessibilityLabel="Simpan perubahan transaksi"`.
-- **Loading state:** while the stored transaction is fetched, render inside the form-card shell (minHeight 240, centered, gap `md` 12): `ActivityIndicator` color `colors.accent` + `body` `textSecondary` **"Memuat transaksi..."**. Back button stays enabled.
-- **Load error / not found:** same card shell, centered, gap `sm` 8: Ionicons `alert-circle-outline` 28 `danger`, `body` `textSecondary` **"Transaksi tidak ditemukan."**, secondary button **"Kembali"** (minHeight 48, radius 12, bg `surfaceElevated`, border 1 `border`, `subheading` `textPrimary`, a11y label "Kembali"). Save CTA is not rendered.
+- **Loading state:** while the stored transaction is fetched, render inside the form-card shell (minHeight 240, centered, gap `md` 12): `ActivityIndicator` color `colors.accent` + `body` `textSecondary` **"Memuat transaksi..."**. Back button stays enabled. The header shows the neutral title **"Edit Transaksi"** during loading and switches to **"Edit Pemasukan"** / **"Edit Pengeluaran"** once the transaction resolves.
+- **Load error / not found:** header keeps the neutral **"Edit Transaksi"** title + enabled back button; same card shell, centered, gap `sm` 8: Ionicons `alert-circle-outline` 28 `danger`, `body` `textSecondary` **"Transaksi tidak ditemukan."**, secondary button **"Kembali"** (minHeight 48, radius 12, bg `surfaceElevated`, border 1 `border`, `subheading` `textPrimary`, a11y label "Kembali"). Save CTA is not rendered.
 - **Submit contract:** validate amount with `validateAmount` (`/^\d+$/` + `Number.isSafeInteger` + `> 0`) and date with `isValidDateString`; errors reuse the existing validation copy and clear on next submit. On valid: `repo.updateTransaction(id, { amount, category, note: trimmed || null, date })` (type, `id`, `created_at`, `owner_id` untouched; `updated_at` refreshed by repository), then `router.back()` with no success alert. On repository failure: stay on screen, keep all field values, show inline banner **"Gagal menyimpan perubahan ke database."**, re-enable save.
 - **Cancel / back:** `ScreenHeader` back button and Android hardware back both call `router.back()` — local state only, no DB write, no confirmation dialog.
 - **Post-save refresh:** Dashboard and Transaction List already reload in `useFocusEffect`; returning from edit automatically refreshes them. No shared event bus or manual cache invalidation.
@@ -79,6 +81,7 @@ Non-component helpers reused: `confirmDeleteTransaction` (`src/features/transact
 
 ### C. Ekspor Laporan — toolbar in `TransactionListScreen`
 
+- **Visual anchor:** the subtotal card and transaction list card remain the screen's primary content; the export toolbar is deliberately secondary (`surfaceElevated` + 1px border, accent reserved for the `share-outline` icon only).
 - **Placement:** full-width toolbar block inserted in `TransactionListScreen` between `<ScreenHeader title="Daftar Transaksi" … />` and `<CategoryChips … />` (container gap `lg` 16). ScreenHeader itself is unchanged.
 - **Button:** full-width Pressable, `minHeight: 48` (`layout.touchTargetComfortable`), `borderRadius: radius.control` (12), `backgroundColor: colors.surfaceElevated`, `borderWidth: 1`, `borderColor: colors.border`, `paddingHorizontal: spacing.lg` (16), row centered with gap `sm` 8. Content: Ionicons `share-outline` 20 `colors.accent` + ThemedText `subheading` 16 `textPrimary` weight `'600'` **"Ekspor Laporan"**. Pressed (enabled): `opacity: 0.75`. Accessibility: `accessibilityRole="button"`, `accessibilityLabel="Ekspor laporan ke CSV"`.
 - **Scope caption** (directly under the button, wrapper gap `xs` 4, `textAlign: 'center'`, `label` 12 `textSecondary`, `numberOfLines={1}`): no active filter → **"Cakupan ekspor: Semua transaksi"**; active category filter → **"Cakupan ekspor: Kategori {selectedCategory}"**. Updates immediately when `CategoryChips` selection changes.
@@ -154,7 +157,7 @@ Additional Phase 2 copy (exact strings):
 
 | Element | Copy |
 |---------|------|
-| Edit screen titles | **"Edit Pemasukan"** / **"Edit Pengeluaran"** |
+| Edit screen titles | **"Edit Transaksi"** (neutral title while loading / not found); **"Edit Pemasukan"** / **"Edit Pengeluaran"** once loaded |
 | Read-only type badge | **"Masuk"** / **"Keluar"** |
 | Edit form fields | **"Jumlah (Rp)"**, **"Kategori"**, **"Tanggal (YYYY-MM-DD)"**, **"Catatan (Opsional)"**; placeholders **"0"**, **"YYYY-MM-DD"**, **"Keterangan tambahan..."** |
 | Edit form loading | **"Memuat transaksi..."** |
@@ -171,26 +174,38 @@ Additional Phase 2 copy (exact strings):
 
 ## UI Considerations
 
-Applicable state considerations resolved: 16 covered, 0 backstop, 0 unresolved.
+Applicable state considerations resolved: 28 covered (verification: explicit), 0 backstop, 0 unresolved.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | Export button — zero matching rows (interactive-control) | ✅ covered | No file is written; Alert "Tidak Ada Transaksi" / "Belum ada transaksi yang sesuai untuk diekspor." / "OK" (see Copywriting Contract); button returns to idle. |
-| empty | Transaction list (list-collection) | ✅ covered | Existing empty state remains: `receipt-outline` 28 `textSecondary` + "Tidak ada transaksi ditemukan."; export toolbar and button stay visible and trigger the zero-row alert. |
-| loading | Edit form initial load (form) | ✅ covered | Form card shell replaced by centered `ActivityIndicator` `accent` + "Memuat transaksi...", minHeight 240; back button stays enabled and cancels with no write. |
-| loading | Export in progress (interactive-control) | ✅ covered | Button disabled (`opacity: 0.6`, `accessibilityState { disabled: true, busy: true }`), shows small `ActivityIndicator` `accent` + "Mengekspor..."; duplicate presses ignored; idle restored in `finally`. |
-| error | Edit load missing/failed (form) | ✅ covered | Card shell shows `alert-circle-outline` 28 `danger` + "Transaksi tidak ditemukan." + secondary "Kembali" button (minHeight 48); no save CTA rendered. |
-| error | Edit validation (form) | ✅ covered | Inline error banner in form card (`dangerSurface`, radius 12, `alert-circle-outline` 18 `danger`, `body` `danger`) with existing validation copy; AmountInput `hasError` danger border when message starts with "Nominal". |
-| error | Edit save failure (form) | ✅ covered | Inline banner "Gagal menyimpan perubahan ke database."; inputs retain user values; save re-enabled; no navigation; `updated_at` unchanged on failure. |
-| error | Export failure (interactive-control) | ✅ covered | Alert "Gagal Mengekspor Laporan" / "Laporan CSV gagal dibuat atau dibagikan. Pastikan ruang penyimpanan cukup, lalu coba lagi." / "OK"; no share intent after write failure; button returns idle. |
-| populated | Edit form happy path (form) | ✅ covered | Prefilled amount digits (no separators), selected category chip, note, date; read-only type badge "Masuk"/"Keluar"; valid save → update + `router.back()`; Dashboard/List refresh via `useFocusEffect`. |
-| populated | Transaction rows in Dashboard & Daftar Transaksi (list-collection) | ✅ covered | Every row renders edit (`create-outline`, `textSecondary`) and delete (`trash-outline`, `danger`) 44×44 buttons in the trailing action row; labels per Copywriting Contract; edit navigates to `/transactions/edit?id={id}`. |
-| partial | Transaction with `note: null` (list-collection) | ✅ covered | Meta line shows the date only — no trailing " • " separator and no empty-note placeholder; edit form note input starts empty (`""`). |
-| partial | Export with active category filter (interactive-control) | ✅ covered | CSV contains only rows matching `selectedCategory`; caption shows "Cakupan ekspor: Kategori {kategori}" and updates immediately when the filter changes. |
-| overflow | Long category / note / amount in row (list-collection) | ✅ covered | Category, date+note, and amount are single-line `numberOfLines={1}` with ellipsis; trailing column keeps fixed 44+4+44 action width and details column `flex: 1` shrinks; edit/delete buttons never clip or overlap. |
-| long-text | Note input (form) | ✅ covered | Multiline TextInput minHeight 96, `maxLength={200}`, `textAlignVertical: 'top'`; scrolls internally beyond visible area; error banner text wraps with `flex: 1`. |
-| long-text | Screen header title (nav) | ✅ covered | `ScreenHeader` title `numberOfLines={1}`; fixed copy "Edit Pemasukan"/"Edit Pengeluaran" fits a 360dp viewport. |
-| zero-one-many | Transaction list at 1 vs many rows (list-collection) | ✅ covered | Same row layout at 1 and N items; existing ScrollView scrolls; `showDivider` only between rows (`index < length - 1`); safe-area bottom padding preserved. |
+| empty | Edit form (E1) — empty optional fields | ✅ covered | Required fields (amount, category, date) always prefill from the stored row; a null note renders an empty `Catatan (Opsional)` input with placeholder "Keterangan tambahan...". Clearing a required field surfaces the existing validation copy in the inline error banner on submit. |
+| loading | Edit form (E1) — initial load | ✅ covered | Form-card shell (minHeight 240) shows centered `ActivityIndicator` `accent` + "Memuat transaksi..."; header reads "Edit Transaksi"; back button stays enabled and cancels with no write. |
+| error | Edit form (E1) — load / validation / save failure | ✅ covered | Load failure → card shows `alert-circle-outline` 28 `danger` + "Transaksi tidak ditemukan." + secondary "Kembali" (no save CTA). Validation → inline banner with existing copy + `AmountInput` danger border when message starts with "Nominal". Save failure → banner "Gagal menyimpan perubahan ke database.", values retained, save re-enabled, no navigation, `updated_at` unchanged. |
+| partial | Edit form (E1) — stored row with `note: null` | ✅ covered | Note input starts empty with placeholder "Keterangan tambahan..."; amount/date/category prefilled; category chips locked to the stored transaction type; no non-optional field is left blank. |
+| long-text | Edit form (E1) — long note / long error copy | ✅ covered | Note multiline input minHeight 96, `maxLength={200}`, `textAlignVertical: 'top'`, scrolls internally; error banner text wraps with `flex: 1`; category chip row scrolls horizontally. |
+| empty | Transaction rows (E2) — zero rows | ✅ covered | Existing empty-state card remains (`receipt-outline` 28 `textSecondary` + "Tidak ada transaksi ditemukan." on Daftar Transaksi; "Belum ada transaksi tercatat." on Dashboard); no edit/delete buttons rendered. |
+| loading | Transaction rows (E2) — during `useFocusEffect` reload | ✅ covered | Phase 1 behavior retained: current rows/empty state remain visible until the local SQLite query resolves; no row skeleton or full-screen spinner added. |
+| error | Transaction rows (E2) — load failure / delete failure | ✅ covered | Load failure keeps Phase 1 behavior (`console.error`, existing list/empty state remains, no new list-level error UI); delete failure keeps existing `confirmDeleteTransaction` native Alert; edit navigation is unaffected. |
+| populated | Transaction rows (E2) — normal populated list | ✅ covered | Each row renders trailing column: amount line, then action row with edit (`create-outline`, `textSecondary`) then delete (`trash-outline`, `danger`) at 44×44; edit navigates to `/transactions/edit?id={id}`; divider only between rows. |
+| partial | Transaction row (E2) — `note: null` | ✅ covered | Meta line renders the date only — no " • " separator and no empty-note placeholder; edit form note input starts empty. |
+| overflow | Transaction row (E2) — content wider than 360dp container | ✅ covered | Category, date+note, and amount use `numberOfLines={1}` with ellipsis; details column `flex: 1` shrinks; trailing action column keeps fixed 44+4+44 width so edit/delete buttons never clip or overlap. |
+| zero-one-many | Transaction list (E2) — 1 vs many rows | ✅ covered | Identical row layout at 1 and N blocks; `showDivider` only when `index < length - 1`; existing ScrollView scrolls; Dashboard keeps its existing `limit: 10` query. |
+| long-text | Transaction row (E2) — long category / long note / large amount | ✅ covered | Single-line ellipsis truncation on category, date+note, and amount; edit/delete a11y labels still include category and date; 44×44 hit targets unchanged. |
+| empty | Daftar Transaksi (E3) — zero rows for active filter | ✅ covered | Existing empty-state card stays; export toolbar, "Ekspor Laporan" button, and scope caption remain visible; pressing export triggers the zero-row alert (E4). Export button stays idle and no file is written. |
+| loading | Daftar Transaksi (E3) — during refresh | ✅ covered | Current content remains visible during `useFocusEffect` SQLite reload; export button is not disabled by list refresh; no new list spinner introduced. |
+| error | Daftar Transaksi (E3) — list load error | ✅ covered | Follows Phase 1 handling (`console.error`, no list-level error card); export failures are owned by the E4 button alert; edit row navigation remains available. |
+| populated | Daftar Transaksi (E3) — typical populated state | ✅ covered | Vertical order: `ScreenHeader` → export toolbar (full-width button + scope caption, gap 4) → `CategoryChips` → subtotal card → list card; gap 16; screen padding 16 + safe-area top/bottom; maxWidth 800 centered. Subtotal/list stay the visual anchor; export toolbar is secondary. |
+| partial | Daftar Transaksi (E3) — active category filter | ✅ covered | List and subtotal reflect the filtered scope; caption switches to "Cakupan ekspor: Kategori {kategori}"; export queries the identical filtered scope; a zero-result filter shows the empty state and zero-row alert. |
+| overflow | Daftar Transaksi (E3) — content taller/wider than viewport | ✅ covered | Whole screen scrolls vertically in the existing `ScrollView`; rows ellipsize within the fixed action column; export button is full width and its label stays on one line. |
+| zero-one-many | Daftar Transaksi (E3) — 0 / 1 / many rows | ✅ covered | 0 rows → existing empty-state card; 1 or many → same list card with dividers only between rows; ScrollView handles any count; export remains enabled at all counts (zero handled by alert). |
+| long-text | Daftar Transaksi (E3) — long chip labels / long scope caption / header title | ✅ covered | `CategoryChips` horizontal ScrollView handles many or long labels; scope caption `numberOfLines={1}` ellipsizes; header title "Daftar Transaksi" is fixed and single-line. |
+| loading | Export button (E4) — export in progress | ✅ covered | Button disabled (`opacity: 0.6`, `accessibilityState { disabled: true, busy: true }`), content becomes small `ActivityIndicator` `accent` + "Mengekspor..."; duplicate presses ignored; caption stays visible; idle restored in `finally`. |
+| error | Export button (E4) — zero rows / write or share failure | ✅ covered | Zero rows → no file written + native Alert "Tidak Ada Transaksi" / "Belum ada transaksi yang sesuai untuk diekspor." / "OK". Write/share failure (including sharing unavailable) → native Alert "Gagal Mengekspor Laporan" / "Laporan CSV gagal dibuat atau dibagikan. Pastikan ruang penyimpanan cukup, lalu coba lagi." / "OK"; no share intent after write failure; button returns to idle. |
+| long-text | Export button (E4) — label / caption / alert copy | ✅ covered | Button label fixed "Ekspor Laporan" / "Mengekspor..." on one line beside icon or spinner; scope caption `numberOfLines={1}`; Alert title/message wrap natively across lines. |
+| loading | Edit header (E5) — during transaction load | ✅ covered | Header shows neutral "Edit Transaksi" (`heading`, `numberOfLines={1}`) + enabled 44×44 back button; switches to "Edit Pemasukan" / "Edit Pengeluaran" once loaded; type badge appears only after load. |
+| error | Edit header (E5) — load error / not found | ✅ covered | Header keeps neutral "Edit Transaksi" + enabled 44×44 back button; card shows "Transaksi tidak ditemukan." + "Kembali"; no type badge or save CTA rendered. |
+| overflow | Edit header (E5) — narrow 360dp viewport | ✅ covered | Existing `ScreenHeader` row layout: 44×44 back button + `flex: 1` heading + fixed right type badge; title truncates via `numberOfLines={1}`; header sits inside maxWidth 800, 16px screen padding, safe-area top. |
+| long-text | Edit header (E5) — title / type badge | ✅ covered | Titles are fixed copy "Edit Transaksi", "Edit Pemasukan", "Edit Pengeluaran" on one line; badge is fixed "Masuk" / "Keluar" pill (radius 20) with no dynamic long strings. |
 
 ---
 
@@ -201,18 +216,18 @@ Applicable state considerations resolved: 16 covered, 0 backstop, 0 unresolved.
 | shadcn official | none — shadcn not initialized (not applicable to React Native) | not required |
 | third-party | none | not required |
 
-No external UI registry or blocks are used. The only package addition for Phase 2 is `expo-sharing` installed via `npx expo install expo-sharing` (Expo SDK-managed module, included in Expo Go); `expo-file-system` 58.0.18 is already installed.
+No external UI registry or blocks are used. The only package additions for Phase 2 are `expo-sharing` and an explicit `package.json` declaration for `expo-file-system` (already present transitively at 58.0.18), both installed via `npx expo install expo-file-system expo-sharing` (Expo SDK-managed modules, included in Expo Go).
 
 ---
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: FLAG (non-blocking) — all Phase 2 CTAs, loading, error, a11y, and edge-state copy are defined; two new export alerts use a native single-action "OK" dismiss.
+- [x] Dimension 2 Visuals: FLAG (non-blocking) — per-screen visual anchors declared above; icon-only actions carry accessibilityLabel.
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved (2026-12-20) — checker returned `## UI-SPEC VERIFIED` with 2 non-blocking FLAGs and 0 blocking issues; no revision loop required. Advisory notes applied: removed the nonexistent `EXPORT` helper reference and clarified that `expo-file-system` must be explicitly declared before use.
