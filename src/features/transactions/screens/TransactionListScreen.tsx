@@ -1,27 +1,33 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, ScrollView, View, Pressable } from 'react-native';
+import { ScrollView, StyleSheet, View, Alert, Pressable, ActivityIndicator } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useFocusEffect, router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 
+import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { Transaction, INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/types/transaction';
-import { TransactionRepository } from '../data/TransactionRepository';
-import { CategoryFilter } from '../components/CategoryFilter';
+import { cardSurface, colors, layout, radius, spacing } from '@/theme';
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, Transaction } from '@/types/transaction';
+import { formatIDR } from '@/utils/currency';
+import { getLocalTodayDate } from '@/utils/date';
+import { CategoryChips } from '../components/CategoryChips';
+import { TransactionRow } from '../components/TransactionRow';
 import { confirmDeleteTransaction } from '../components/confirmation';
+import { TransactionRepository } from '../data/TransactionRepository';
+import { calculateTransactionSummary } from '../utils/summary';
+import { formatTransactionsCsv } from '../utils/csv';
 
 export function TransactionListScreen() {
   const db = useSQLiteContext();
   const repo = React.useMemo(() => new TransactionRepository(db), [db]);
   const safeAreaInsets = useSafeAreaInsets();
-  const theme = useTheme();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const loadTransactions = useCallback(async () => {
     try {
@@ -31,6 +37,44 @@ export function TransactionListScreen() {
       console.error('Failed to load transactions:', error);
     }
   }, [repo, selectedCategory]);
+
+  const handleExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const rows = await repo.list(selectedCategory ? { category: selectedCategory } : undefined);
+      if (rows.length === 0) {
+        Alert.alert(
+          'Tidak Ada Transaksi',
+          'Belum ada transaksi yang sesuai untuk diekspor.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+      const csv = formatTransactionsCsv(rows);
+      const filename = `uangku-transaksi-${getLocalTodayDate()}.csv`;
+      const file = new File(Paths.cache, filename);
+      await file.write(csv);
+
+      const available = await Sharing.isAvailableAsync();
+      if (!available) {
+        throw new Error('Sharing not available');
+      }
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'text/csv',
+        dialogTitle: 'Bagikan Laporan CSV',
+      });
+    } catch (error) {
+      console.error('Failed to export report:', error);
+      Alert.alert(
+        'Gagal Mengekspor Laporan',
+        'Laporan CSV gagal dibuat atau dibagikan. Pastikan ruang penyimpanan cukup, lalu coba lagi.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -51,118 +95,117 @@ export function TransactionListScreen() {
 
   const allCategories = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
 
-  const incomeSubtotal = transactions
-    .filter((t) => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const expenseSubtotal = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const formatIDR = (val: number) => `Rp ${val.toLocaleString('id-ID')}`;
+  const { totalIncome: incomeSubtotal, totalExpense: expenseSubtotal } =
+    calculateTransactionSummary(transactions);
 
   return (
     <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
+      style={styles.scrollView}
       contentContainerStyle={[
         styles.contentContainer,
         {
-          paddingTop: safeAreaInsets.top + Spacing.three,
-          paddingBottom: safeAreaInsets.bottom + Spacing.four,
+          paddingTop: safeAreaInsets.top + spacing.lg,
+          paddingBottom: safeAreaInsets.bottom + spacing.xl,
         },
-      ]}>
-      <ThemedView style={styles.container}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backButton} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color={theme.text} />
+      ]}
+      showsVerticalScrollIndicator={false}>
+      <View style={styles.container}>
+        <ScreenHeader title="Daftar Transaksi" onBack={() => router.back()} />
+
+        <View style={styles.exportToolbarContainer}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.exportButton,
+              pressed && styles.exportButtonPressed,
+              isExporting && styles.exportButtonDisabled,
+            ]}
+            onPress={handleExport}
+            disabled={isExporting}
+            accessibilityRole="button"
+            accessibilityLabel="Ekspor laporan ke CSV"
+            accessibilityState={{ disabled: isExporting, busy: isExporting }}>
+            {isExporting ? (
+              <>
+                <ActivityIndicator size="small" color={colors.accent} />
+                <ThemedText variant="subheading" color="textPrimary" style={styles.exportButtonText}>
+                  Mengekspor...
+                </ThemedText>
+              </>
+            ) : (
+              <>
+                <Ionicons name="share-outline" size={20} color={colors.accent} />
+                <ThemedText variant="subheading" color="textPrimary" style={styles.exportButtonText}>
+                  Ekspor Laporan
+                </ThemedText>
+              </>
+            )}
           </Pressable>
-          <ThemedText type="title">Daftar Transaksi</ThemedText>
+          <ThemedText
+            variant="label"
+            color="textSecondary"
+            style={styles.exportScopeCaption}
+            numberOfLines={1}>
+            {selectedCategory
+              ? `Cakupan ekspor: Kategori ${selectedCategory}`
+              : 'Cakupan ekspor: Semua transaksi'}
+          </ThemedText>
         </View>
 
-        <CategoryFilter
+        <CategoryChips
           categories={allCategories}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
+          includeAll
         />
 
-        <ThemedView type="backgroundElement" style={styles.subtotalCard}>
+        <View style={styles.subtotalCard}>
           <View style={styles.subtotalItem}>
-            <ThemedText type="small" themeColor="textSecondary">Total Masuk</ThemedText>
-            <ThemedText type="smallBold" style={{ color: '#2E7D32' }}>
+            <View style={styles.subtotalLabelRow}>
+              <Ionicons name="arrow-down-circle-outline" size={14} color={colors.income} />
+              <ThemedText variant="label" color="textSecondary">
+                Total Masuk
+              </ThemedText>
+            </View>
+            <ThemedText variant="subheading" color="income" numeric>
               +{formatIDR(incomeSubtotal)}
             </ThemedText>
           </View>
           <View style={styles.divider} />
           <View style={styles.subtotalItem}>
-            <ThemedText type="small" themeColor="textSecondary">Total Keluar</ThemedText>
-            <ThemedText type="smallBold" style={{ color: '#C62828' }}>
+            <View style={styles.subtotalLabelRow}>
+              <Ionicons name="arrow-up-circle-outline" size={14} color={colors.expense} />
+              <ThemedText variant="label" color="textSecondary">
+                Total Keluar
+              </ThemedText>
+            </View>
+            <ThemedText variant="subheading" color="expense" numeric>
               -{formatIDR(expenseSubtotal)}
             </ThemedText>
           </View>
-        </ThemedView>
+        </View>
 
-        <ThemedView type="backgroundElement" style={styles.listContainer}>
+        <View style={styles.listCard}>
           {transactions.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
+              <Ionicons name="receipt-outline" size={28} color={colors.textSecondary} />
+              <ThemedText variant="body" color="textSecondary" style={styles.emptyText}>
                 Tidak ada transaksi ditemukan.
               </ThemedText>
             </View>
           ) : (
             <View style={styles.list}>
-              {transactions.map((item) => {
-                const isIncome = item.type === 'income';
-                return (
-                  <View key={item.id} style={styles.itemRow}>
-                    <View style={styles.itemLeft}>
-                      <View
-                        style={[
-                          styles.badge,
-                          { backgroundColor: isIncome ? '#E8F5E9' : '#FFEBEE' },
-                        ]}>
-                        <ThemedText
-                          style={[
-                            styles.badgeText,
-                            { color: isIncome ? '#2E7D32' : '#C62828' },
-                          ]}>
-                          {isIncome ? 'Masuk' : 'Keluar'}
-                        </ThemedText>
-                      </View>
-                      <View style={styles.itemDetails}>
-                        <ThemedText type="smallBold" numberOfLines={1}>
-                          {item.category}
-                        </ThemedText>
-                        {item.note ? (
-                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                            {item.note}
-                          </ThemedText>
-                        ) : null}
-                        <ThemedText type="small" themeColor="textSecondary">
-                          {item.date}
-                        </ThemedText>
-                      </View>
-                    </View>
-
-                    <View style={styles.itemRight}>
-                      <ThemedText
-                        type="smallBold"
-                        style={{ color: isIncome ? '#2E7D32' : '#C62828' }}>
-                        {isIncome ? '+' : '-'}{formatIDR(item.amount)}
-                      </ThemedText>
-                      <Pressable
-                        onPress={() => handleDelete(item.id)}
-                        style={styles.deleteButton}
-                        hitSlop={8}>
-                        <Ionicons name="trash-outline" size={16} color="#C62828" />
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })}
+              {transactions.map((item, index) => (
+                <TransactionRow
+                  key={item.id}
+                  transaction={item}
+                  onDelete={handleDelete}
+                  showDivider={index < transactions.length - 1}
+                />
+              ))}
             </View>
           )}
-        </ThemedView>
-      </ThemedView>
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -170,89 +213,80 @@ export function TransactionListScreen() {
 const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   contentContainer: {
-    paddingHorizontal: Spacing.four,
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPadding,
   },
   container: {
-    maxWidth: MaxContentWidth,
     width: '100%',
+    maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
-    gap: Spacing.four,
+    gap: spacing.lg,
   },
-  header: {
+  exportToolbarContainer: {
+    gap: spacing.xs,
+  },
+  exportButton: {
+    minHeight: layout.touchTargetComfortable,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.control,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  backButton: {
-    padding: Spacing.one,
+  exportButtonPressed: {
+    opacity: 0.75,
+  },
+  exportButtonDisabled: {
+    opacity: 0.6,
+  },
+  exportButtonText: {
+    fontWeight: '600',
+  },
+  exportScopeCaption: {
+    textAlign: 'center',
   },
   subtotalCard: {
+    ...cardSurface,
     flexDirection: 'row',
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    justifyContent: 'space-around',
     alignItems: 'center',
+    padding: spacing.md,
   },
   subtotalItem: {
-    alignItems: 'center',
-    gap: 2,
     flex: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  subtotalLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   divider: {
     width: 1,
-    height: '80%',
-    backgroundColor: 'rgba(150, 150, 150, 0.2)',
+    height: 40,
+    backgroundColor: colors.border,
   },
-  listContainer: {
-    borderRadius: Spacing.three,
-    padding: Spacing.four,
+  listCard: {
+    ...cardSurface,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
   },
   emptyContainer: {
-    paddingVertical: Spacing.five,
+    paddingVertical: spacing.xl,
     alignItems: 'center',
+    gap: spacing.sm,
   },
   emptyText: {
     textAlign: 'center',
   },
   list: {
-    gap: Spacing.three,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: Spacing.two,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(150, 150, 150, 0.2)',
-  },
-  itemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flex: 1,
-    marginRight: Spacing.two,
-  },
-  badge: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 2,
-    borderRadius: Spacing.one,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  itemDetails: {
-    flex: 1,
-    gap: 2,
-  },
-  itemRight: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  deleteButton: {
-    padding: 2,
+    gap: 0,
   },
 });
