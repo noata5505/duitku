@@ -1,25 +1,22 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, ScrollView, View, Pressable } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useFocusEffect, router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { TransactionRepository } from '../data/TransactionRepository';
+import { colors, layout, radius, spacing } from '@/theme';
 import { Transaction, TransactionSummary } from '@/types/transaction';
 import { getLocalTodayDate } from '@/utils/date';
-import { SummaryCard } from '../components/SummaryCard';
 import { RecentTransactionsList } from '../components/RecentTransactionsList';
+import { SummaryCard } from '../components/SummaryCard';
+import { TransactionRepository } from '../data/TransactionRepository';
 
 export function DashboardScreen() {
   const db = useSQLiteContext();
   const repo = React.useMemo(() => new TransactionRepository(db), [db]);
   const safeAreaInsets = useSafeAreaInsets();
-  const theme = useTheme();
 
   const [todayExpense, setTodayExpense] = useState<number>(0);
   const [monthlySummary, setMonthlySummary] = useState<TransactionSummary>({
@@ -46,7 +43,7 @@ export function DashboardScreen() {
       setMonthlySummary(monthSum);
 
       // List transactions
-      const list = await repo.list();
+      const list = await repo.list({ limit: 10 });
       setRecentTransactions(list);
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
@@ -68,22 +65,27 @@ export function DashboardScreen() {
     }
   };
 
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-
   return (
     <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentContainerStyle={[styles.contentContainer, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <ThemedView style={styles.container}>
+      style={styles.scrollView}
+      contentContainerStyle={[
+        styles.contentContainer,
+        {
+          paddingTop: safeAreaInsets.top + spacing.lg,
+          paddingBottom: safeAreaInsets.bottom + spacing.xl,
+        },
+      ]}
+      showsVerticalScrollIndicator={false}>
+      <View style={styles.container}>
         <View style={styles.header}>
-          <View>
-            <ThemedText type="small" themeColor="textSecondary">
+          <View style={styles.headerText}>
+            <ThemedText variant="label" color="textSecondary">
               Pencatatan Keuangan
             </ThemedText>
-            <ThemedText type="title">UangKu</ThemedText>
+            <ThemedText variant="heading">UangKu</ThemedText>
+          </View>
+          <View style={styles.headerIcon}>
+            <Ionicons name="wallet-outline" size={20} color={colors.accent} />
           </View>
         </View>
 
@@ -91,30 +93,43 @@ export function DashboardScreen() {
 
         <View style={styles.quickActions}>
           <Pressable
-            style={[styles.actionButton, styles.incomeButton]}
-            onPress={() => router.push('/transactions/add-income' as any)}>
-            <Ionicons name="add-circle-outline" size={20} color="#2E7D32" />
-            <ThemedText type="smallBold" style={{ color: '#2E7D32' }}>
-              + Pemasukan
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.incomeButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.push('/transactions/add-income')}
+            accessibilityRole="button"
+            accessibilityLabel="Tambah pemasukan">
+            <Ionicons name="add-circle-outline" size={20} color={colors.income} />
+            <ThemedText variant="body" color="income" style={styles.actionText}>
+              Pemasukan
             </ThemedText>
           </Pressable>
 
           <Pressable
-            style={[styles.actionButton, styles.expenseButton]}
-            onPress={() => router.push('/transactions/add-expense' as any)}>
-            <Ionicons name="remove-circle-outline" size={20} color="#C62828" />
-            <ThemedText type="smallBold" style={{ color: '#C62828' }}>
-              + Pengeluaran
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.expenseButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.push('/transactions/add-expense')}
+            accessibilityRole="button"
+            accessibilityLabel="Tambah pengeluaran">
+            <Ionicons name="remove-circle-outline" size={20} color={colors.expense} />
+            <ThemedText variant="body" color="expense" style={styles.actionText}>
+              Pengeluaran
             </ThemedText>
           </Pressable>
         </View>
 
         <RecentTransactionsList
           transactions={recentTransactions}
+          onEdit={(id) => router.push({ pathname: '/transactions/edit', params: { id } })}
           onDelete={handleDelete}
-          onViewAll={() => router.push('/transactions/list' as any)}
+          onViewAll={() => router.push('/transactions/list')}
         />
-      </ThemedView>
+      </View>
     </ScrollView>
   );
 }
@@ -122,40 +137,65 @@ export function DashboardScreen() {
 const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPadding,
   },
   container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-    gap: Spacing.four,
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
+    gap: spacing.lg,
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.two,
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  headerText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  headerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSurface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   quickActions: {
     flexDirection: 'row',
-    gap: Spacing.three,
+    gap: spacing.md,
   },
   actionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.three,
-    gap: Spacing.two,
+    gap: spacing.sm,
+    minHeight: layout.touchTargetComfortable,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.control,
+    borderWidth: 1,
   },
   incomeButton: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: colors.incomeSurface,
+    borderColor: colors.border,
   },
   expenseButton: {
-    backgroundColor: '#FFEBEE',
+    backgroundColor: colors.expenseSurface,
+    borderColor: colors.border,
+  },
+  actionText: {
+    fontWeight: '600',
+  },
+  pressed: {
+    opacity: 0.75,
   },
 });

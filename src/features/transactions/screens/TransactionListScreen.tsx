@@ -198,6 +198,7 @@ export function TransactionListScreen() {
                 <TransactionRow
                   key={item.id}
                   transaction={item}
+                  onEdit={(id) => router.push({ pathname: '/transactions/edit', params: { id } })}
                   onDelete={handleDelete}
                   showDivider={index < transactions.length - 1}
                 />

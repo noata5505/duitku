@@ -1,167 +1,105 @@
 import React from 'react';
-import { StyleSheet, View, Pressable, Alert } from 'react-native';
-import { Transaction } from '@/types/transaction';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+
+import { ThemedText } from '@/components/themed-text';
+import { cardSurface, colors, layout, spacing } from '@/theme';
+import { Transaction } from '@/types/transaction';
+import { confirmDeleteTransaction } from './confirmation';
+import { TransactionRow } from './TransactionRow';
 
 interface RecentTransactionsListProps {
   transactions: Transaction[];
+  onEdit?: (id: string) => void;
   onDelete: (id: string) => void;
   onViewAll: () => void;
 }
 
 export function RecentTransactionsList({
   transactions,
+  onEdit,
   onDelete,
   onViewAll,
 }: RecentTransactionsListProps) {
-  const formatIDR = (val: number) => `Rp ${val.toLocaleString('id-ID')}`;
-
   const handleDeleteConfirm = (id: string) => {
-    Alert.alert(
-      'Hapus Transaksi',
-      'Apakah Anda yakin ingin menghapus transaksi ini?',
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: () => onDelete(id),
-        },
-      ],
-      { cancelable: true }
-    );
+    confirmDeleteTransaction(() => onDelete(id));
   };
 
   return (
-    <ThemedView type="backgroundElement" style={styles.container}>
+    <View style={styles.container}>
       <View style={styles.headerRow}>
-        <ThemedText type="subtitle">10 Transaksi Terbaru</ThemedText>
-        <Pressable onPress={onViewAll}>
-          <ThemedText type="linkPrimary">Lihat semua</ThemedText>
+        <ThemedText variant="heading">Transaksi Terbaru</ThemedText>
+        <Pressable
+          onPress={onViewAll}
+          style={({ pressed }) => [styles.viewAllButton, pressed && styles.pressed]}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel="Lihat semua transaksi">
+          <ThemedText variant="body" color="accent" style={styles.viewAllText}>
+            Lihat semua
+          </ThemedText>
+          <Ionicons name="chevron-forward" size={16} color={colors.accent} />
         </Pressable>
       </View>
 
       {transactions.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
+          <Ionicons name="receipt-outline" size={28} color={colors.textSecondary} />
+          <ThemedText variant="body" color="textSecondary" style={styles.emptyText}>
             Belum ada transaksi tercatat.
           </ThemedText>
         </View>
       ) : (
         <View style={styles.list}>
-          {transactions.slice(0, 10).map((item) => {
-            const isIncome = item.type === 'income';
-            return (
-              <View key={item.id} style={styles.itemRow}>
-                <View style={styles.itemLeft}>
-                  <View
-                    style={[
-                      styles.badge,
-                      { backgroundColor: isIncome ? '#E8F5E9' : '#FFEBEE' },
-                    ]}>
-                    <ThemedText
-                      style={[
-                        styles.badgeText,
-                        { color: isIncome ? '#2E7D32' : '#C62828' },
-                      ]}>
-                      {isIncome ? 'Masuk' : 'Keluar'}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.itemDetails}>
-                    <ThemedText type="smallBold" numberOfLines={1}>
-                      {item.category}
-                    </ThemedText>
-                    {item.note ? (
-                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                        {item.note}
-                      </ThemedText>
-                    ) : null}
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {item.date}
-                    </ThemedText>
-                  </View>
-                </View>
-
-                <View style={styles.itemRight}>
-                  <ThemedText
-                    type="smallBold"
-                    style={{ color: isIncome ? '#2E7D32' : '#C62828' }}>
-                    {isIncome ? '+' : '-'}{formatIDR(item.amount)}
-                  </ThemedText>
-                  <Pressable
-                    onPress={() => handleDeleteConfirm(item.id)}
-                    style={styles.deleteButton}
-                    hitSlop={8}>
-                    <Ionicons name="trash-outline" size={16} color="#C62828" />
-                  </Pressable>
-                </View>
-              </View>
-            );
-          })}
+          {transactions.map((item, index) => (
+            <TransactionRow
+              key={item.id}
+              transaction={item}
+              onEdit={onEdit}
+              onDelete={handleDeleteConfirm}
+              showDivider={index < transactions.length - 1}
+            />
+          ))}
         </View>
       )}
-    </ThemedView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: Spacing.three,
-    padding: Spacing.four,
-    gap: Spacing.three,
+    ...cardSurface,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   headerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  viewAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: layout.touchTargetMin,
+    paddingLeft: spacing.sm,
+  },
+  viewAllText: {
+    fontWeight: '500',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   emptyContainer: {
-    paddingVertical: Spacing.four,
+    paddingVertical: spacing.xl,
     alignItems: 'center',
+    gap: spacing.sm,
   },
   emptyText: {
     textAlign: 'center',
   },
   list: {
-    gap: Spacing.two,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: Spacing.two,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(150, 150, 150, 0.2)',
-  },
-  itemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flex: 1,
-    marginRight: Spacing.two,
-  },
-  badge: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 2,
-    borderRadius: Spacing.one,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  itemDetails: {
-    flex: 1,
-    gap: 2,
-  },
-  itemRight: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  deleteButton: {
-    padding: 2,
+    gap: 0,
   },
 });
