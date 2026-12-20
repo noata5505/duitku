@@ -1,47 +1,96 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  StyleSheet,
-  ScrollView,
-  View,
-  TextInput,
-  Pressable,
+  ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
 } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { TransactionType, INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/types/transaction';
-import { TransactionRepository } from '../data/TransactionRepository';
-import { validateAmount } from '@/utils/validation';
+import {
+  cardSurface,
+  colors,
+  layout,
+  radius,
+  spacing,
+  tabularNums,
+  typography,
+} from '@/theme';
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, TransactionType } from '@/types/transaction';
 import { getLocalTodayDate, isValidDateString } from '@/utils/date';
+import { validateAmount } from '@/utils/validation';
+import { AmountInput } from '../components/AmountInput';
+import { CategoryChips } from '../components/CategoryChips';
+import { TransactionRepository } from '../data/TransactionRepository';
 
 interface AddTransactionScreenProps {
-  type: TransactionType;
+  type?: TransactionType;
+  transactionId?: string;
 }
 
-export function AddTransactionScreen({ type }: AddTransactionScreenProps) {
+export function AddTransactionScreen({ type: initialType, transactionId }: AddTransactionScreenProps) {
   const db = useSQLiteContext();
   const repo = React.useMemo(() => new TransactionRepository(db), [db]);
   const safeAreaInsets = useSafeAreaInsets();
-  const theme = useTheme();
 
-  const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const isEditMode = Boolean(transactionId);
+  const [isLoadingTransaction, setIsLoadingTransaction] = useState(isEditMode);
+  const [loadError, setLoadError] = useState(false);
+  const [transactionType, setTransactionType] = useState<TransactionType>(
+    initialType ?? 'expense'
+  );
+
+  const categories = transactionType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
   const [amount, setAmount] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>(categories[0]);
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    initialType === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]
+  );
   const [note, setNote] = useState('');
   const [date, setDate] = useState(getLocalTodayDate());
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isIncome = type === 'income';
+  useEffect(() => {
+    if (!transactionId) return;
+    let isMounted = true;
+    (async () => {
+      try {
+        setIsLoadingTransaction(true);
+        setLoadError(false);
+        const tx = await repo.getById(transactionId);
+        if (!isMounted) return;
+        if (!tx) {
+          setLoadError(true);
+        } else {
+          setTransactionType(tx.type);
+          setAmount(String(tx.amount));
+          setSelectedCategory(tx.category);
+          setNote(tx.note ?? '');
+          setDate(tx.date);
+        }
+      } catch (err) {
+        console.error('Failed to load transaction for edit:', err);
+        if (isMounted) setLoadError(true);
+      } finally {
+        if (isMounted) setIsLoadingTransaction(false);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, [repo, transactionId]);
+
+  const isIncome = transactionType === 'income';
+  const hasAmountError = error?.startsWith('Nominal') ?? false;
 
   const handleSubmit = async () => {
     setError(null);
@@ -58,230 +107,295 @@ export function AddTransactionScreen({ type }: AddTransactionScreenProps) {
 
     try {
       setIsSubmitting(true);
-      await repo.create({
-        amount: validation.value,
-        type,
-        category: selectedCategory,
-        note: note.trim() ? note.trim() : null,
-        date,
-      });
+      if (isEditMode && transactionId) {
+        await repo.updateTransaction(transactionId, {
+          amount: validation.value,
+          category: selectedCategory || categories[0],
+          note: note.trim() ? note.trim() : null,
+          date,
+        });
+      } else {
+        await repo.create({
+          amount: validation.value,
+          type: transactionType,
+          category: selectedCategory || categories[0],
+          note: note.trim() ? note.trim() : null,
+          date,
+        });
+      }
       router.back();
     } catch (err) {
-      console.error('Failed to create transaction:', err);
-      setError('Gagal menyimpan transaksi ke database.');
+      console.error('Failed to save transaction:', err);
+      setError(
+        isEditMode
+          ? 'Gagal menyimpan perubahan ke database.'
+          : 'Gagal menyimpan transaksi ke database.'
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // Determine header title
+  const getHeaderTitle = () => {
+    if (isEditMode) {
+      if (isLoadingTransaction || loadError) {
+        return 'Edit Transaksi';
+      }
+      return isIncome ? 'Edit Pemasukan' : 'Edit Pengeluaran';
+    }
+    return isIncome ? 'Tambah Pemasukan' : 'Tambah Pengeluaran';
+  };
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1, backgroundColor: theme.background }}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <ScrollView
         contentContainerStyle={[
-          styles.container,
+          styles.contentContainer,
           {
-            paddingTop: safeAreaInsets.top + Spacing.three,
-            paddingBottom: safeAreaInsets.bottom + Spacing.four,
+            paddingTop: safeAreaInsets.top + spacing.lg,
+            paddingBottom: safeAreaInsets.bottom + spacing.xl,
           },
-        ]}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} style={styles.backButton} hitSlop={8}>
-            <Ionicons name="arrow-back" size={24} color={theme.text} />
-          </Pressable>
-          <ThemedText type="title">
-            {isIncome ? 'Tambah Pemasukan' : 'Tambah Pengeluaran'}
-          </ThemedText>
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.container}>
+          <ScreenHeader
+            title={getHeaderTitle()}
+            onBack={() => router.back()}
+            right={
+              !isLoadingTransaction && !loadError ? (
+                <View
+                  style={[
+                    styles.typeBadge,
+                    {
+                      backgroundColor: isIncome
+                        ? colors.incomeSurface
+                        : colors.expenseSurface,
+                    },
+                  ]}>
+                  <ThemedText variant="label" color={isIncome ? 'income' : 'expense'}>
+                    {isIncome ? 'Masuk' : 'Keluar'}
+                  </ThemedText>
+                </View>
+              ) : null
+            }
+          />
+
+          {isLoadingTransaction ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color={colors.accent} />
+              <ThemedText variant="body" color="textSecondary">
+                Memuat transaksi...
+              </ThemedText>
+            </View>
+          ) : loadError ? (
+            <View style={styles.loadingContainer}>
+              <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
+              <ThemedText variant="body" color="textSecondary" style={styles.errorTextCenter}>
+                Transaksi tidak ditemukan.
+              </ThemedText>
+              <Pressable
+                style={({ pressed }) => [styles.backButtonSecondary, pressed && styles.pressed]}
+                onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel="Kembali">
+                <ThemedText variant="subheading" color="textPrimary">
+                  Kembali
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.formCard}>
+              {error ? (
+                <View style={styles.errorContainer}>
+                  <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
+                  <ThemedText variant="body" color="danger" style={styles.errorText}>
+                    {error}
+                  </ThemedText>
+                </View>
+              ) : null}
+
+              <View style={styles.inputGroup}>
+                <ThemedText variant="label" color="textSecondary">
+                  Jumlah (Rp)
+                </ThemedText>
+                <AmountInput value={amount} onChangeText={setAmount} hasError={hasAmountError} />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <ThemedText variant="label" color="textSecondary">
+                  Kategori
+                </ThemedText>
+                <CategoryChips
+                  categories={categories}
+                  selectedCategory={selectedCategory || categories[0]}
+                  onSelectCategory={(category) => {
+                    if (category) {
+                      setSelectedCategory(category);
+                    }
+                  }}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <ThemedText variant="label" color="textSecondary">
+                  Tanggal (YYYY-MM-DD)
+                </ThemedText>
+                <TextInput
+                  style={styles.textInput}
+                  value={date}
+                  onChangeText={setDate}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={colors.placeholder}
+                  selectionColor={colors.accent}
+                  maxLength={10}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="Tanggal transaksi format tahun bulan tanggal"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <ThemedText variant="label" color="textSecondary">
+                  Catatan (Opsional)
+                </ThemedText>
+                <TextInput
+                  style={[styles.textInput, styles.textArea]}
+                  placeholder="Keterangan tambahan..."
+                  placeholderTextColor={colors.placeholder}
+                  selectionColor={colors.accent}
+                  multiline
+                  numberOfLines={3}
+                  maxLength={200}
+                  value={note}
+                  onChangeText={setNote}
+                  accessibilityLabel="Catatan transaksi opsional"
+                />
+              </View>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  pressed && styles.submitButtonPressed,
+                  isSubmitting && styles.submitButtonDisabled,
+                ]}
+                onPress={handleSubmit}
+                disabled={isSubmitting}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isSubmitting }}
+                accessibilityLabel={isEditMode ? 'Simpan perubahan transaksi' : 'Simpan transaksi'}>
+                <ThemedText variant="subheading" color="white" style={styles.submitText}>
+                  {isSubmitting
+                    ? 'Menyimpan...'
+                    : isEditMode
+                    ? 'Simpan Perubahan'
+                    : 'Simpan Transaksi'}
+                </ThemedText>
+              </Pressable>
+            </View>
+          )}
         </View>
-
-        <ThemedView type="backgroundElement" style={styles.formCard}>
-          {error ? (
-            <View style={styles.errorContainer}>
-              <ThemedText style={styles.errorText}>{error}</ThemedText>
-            </View>
-          ) : null}
-
-          <View style={styles.inputGroup}>
-            <ThemedText type="smallBold">Jumlah (Rp)</ThemedText>
-            <TextInput
-              style={[
-                styles.textInput,
-                {
-                  color: theme.text,
-                  borderColor: 'rgba(150, 150, 150, 0.3)',
-                  backgroundColor: theme.background,
-                },
-              ]}
-              placeholder="Contoh: 50000"
-              placeholderTextColor="#999"
-              keyboardType="number-pad"
-              value={amount}
-              onChangeText={(text) => {
-                const cleaned = text.replace(/\D/g, '');
-                setAmount(cleaned);
-              }}
-            />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <ThemedText type="smallBold">Kategori</ThemedText>
-            <View style={styles.categoryGrid}>
-              {categories.map((cat) => {
-                const isSelected = selectedCategory === cat;
-                return (
-                  <Pressable
-                    key={cat}
-                    style={[
-                      styles.categoryChip,
-                      {
-                        backgroundColor: isSelected
-                          ? isIncome
-                            ? '#2E7D32'
-                            : '#C62828'
-                          : theme.background,
-                        borderColor: isSelected
-                          ? isIncome
-                            ? '#2E7D32'
-                            : '#C62828'
-                          : 'rgba(150, 150, 150, 0.3)',
-                      },
-                    ]}
-                    onPress={() => setSelectedCategory(cat)}>
-                    <ThemedText
-                      style={[
-                        styles.categoryChipText,
-                        { color: isSelected ? '#FFFFFF' : theme.text },
-                      ]}>
-                      {cat}
-                    </ThemedText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <ThemedText type="smallBold">Tanggal (YYYY-MM-DD)</ThemedText>
-            <TextInput
-              style={[
-                styles.textInput,
-                {
-                  color: theme.text,
-                  borderColor: 'rgba(150, 150, 150, 0.3)',
-                  backgroundColor: theme.background,
-                },
-              ]}
-              value={date}
-              onChangeText={setDate}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor="#999"
-            />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <ThemedText type="smallBold">Catatan (Opsional)</ThemedText>
-            <TextInput
-              style={[
-                styles.textInput,
-                styles.textArea,
-                {
-                  color: theme.text,
-                  borderColor: 'rgba(150, 150, 150, 0.3)',
-                  backgroundColor: theme.background,
-                },
-              ]}
-              placeholder="Keterangan tambahan..."
-              placeholderTextColor="#999"
-              multiline
-              numberOfLines={3}
-              value={note}
-              onChangeText={setNote}
-            />
-          </View>
-
-          <Pressable
-            style={[
-              styles.submitButton,
-              { backgroundColor: isIncome ? '#2E7D32' : '#C62828' },
-              isSubmitting && { opacity: 0.7 },
-            ]}
-            onPress={handleSubmit}
-            disabled={isSubmitting}>
-            <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
-              {isSubmitting ? 'Menyimpan...' : 'Simpan Transaksi'}
-            </ThemedText>
-          </Pressable>
-        </ThemedView>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  contentContainer: {
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPadding,
+  },
   container: {
-    maxWidth: MaxContentWidth,
     width: '100%',
+    maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: spacing.lg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  backButton: {
-    padding: Spacing.one,
+  typeBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
   },
   formCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.four,
-    gap: Spacing.four,
+    ...cardSurface,
+    padding: spacing.lg,
+    gap: spacing.lg,
   },
-  errorContainer: {
-    backgroundColor: '#FFEBEE',
-    padding: Spacing.three,
-    borderRadius: Spacing.two,
-  },
-  errorText: {
-    color: '#C62828',
-    fontSize: 14,
-  },
-  inputGroup: {
-    gap: Spacing.one,
-  },
-  textInput: {
-    borderWidth: 1,
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
-    fontSize: 16,
-  },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  categoryChip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.two,
-    borderWidth: 1,
-  },
-  categoryChipText: {
-    fontSize: 14,
-    textTransform: 'capitalize',
-  },
-  submitButton: {
+  loadingContainer: {
+    ...cardSurface,
+    minHeight: 240,
+    padding: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.two,
-    marginTop: Spacing.two,
+    gap: spacing.md,
+  },
+  errorTextCenter: {
+    textAlign: 'center',
+  },
+  backButtonSecondary: {
+    minHeight: layout.touchTargetComfortable,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.control,
+    marginTop: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.control,
+    backgroundColor: colors.dangerSurface,
+  },
+  errorText: {
+    flex: 1,
+  },
+  inputGroup: {
+    gap: spacing.sm,
+  },
+  textInput: {
+    ...typography.subheading,
+    minHeight: layout.touchTargetComfortable,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    color: colors.textPrimary,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.control,
+  },
+  textArea: {
+    minHeight: 96,
+    textAlignVertical: 'top',
+  },
+  submitButton: {
+    minHeight: layout.touchTargetComfortable,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.control,
+    backgroundColor: colors.accent,
+  },
+  submitButtonPressed: {
+    backgroundColor: colors.accentPressed,
+  },
+  submitButtonDisabled: {
+    opacity: 0.6,
+  },
+  submitText: {
+    ...tabularNums,
+    fontWeight: '600',
   },
 });
