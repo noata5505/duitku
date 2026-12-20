@@ -32,10 +32,10 @@
 **Goal:** Melengkapi fitur lokal MVP dengan kemampuan mengedit transaksi yang sudah tersimpan dan mengekspor laporan transaksi ke file CSV yang dapat dibagikan secara offline di Android.
 **Status:** In Progress
 **Dependencies:** Phase 1
-**Plans:** 1/3 plans executed
+**Plans:** 3/3 plans executed
 - [x] 02-01-PLAN.md — Repository getById/updateTransaction, test setup, native module install checkpoint, and CSV formatter utility
 - [x] 02-02-PLAN.md — CSV export feature, toolbar UI, SDK 58 cache write, and native share sheet integration
-- [ ] 02-03-PLAN.md — Edit transaction feature, row action layout, edit route, and form prefill/validation/update state
+- [x] 02-03-PLAN.md — Edit transaction feature, row action layout, edit route, and form prefill/validation/update state
 **Requirements:**
 - **Edit transaksi:** aksi edit pada baris transaksi (Daftar Transaksi dan daftar transaksi terbaru Dashboard), form edit prefill memakai kembali `AmountInput` dan `CategoryChips`, tipe transaksi tetap (`'income' | 'expense'`), validasi nominal bilangan bulat > 0 (`/^\d+$/` + `Number.isSafeInteger`) dan tanggal lokal `YYYY-MM-DD` yang valid.
 - **Repository update:** operasi update transaksi berdasarkan `id` yang memperbarui `updated_at` tanpa mengubah `id`, `created_at`, dan `owner_id`, tetap tanpa tipe `any`.
