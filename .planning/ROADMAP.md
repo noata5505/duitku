@@ -13,10 +13,10 @@
 **Goal:** Membangun fondasi proyek React Native/Expo dengan TypeScript, layer SQLite lokal menggunakan repository pattern, dan implementasi fitur MVP utama pencatatan pemasukan, pengeluaran, daftar transaksi terbaru, ringkasan bulanan/harian, filter kategori, serta hapus transaksi dengan dialog konfirmasi.
 **Status:** Planned
 **Dependencies:** None
-**Plans:** 1/3 plans executed
+**Plans:** 3/3 plans executed
 - [x] 01-01-PLAN.md — Project setup, TypeScript strict, Expo Router, SQLite schema, and TransactionRepository
-- [ ] 01-02-PLAN.md — Tracer bullet & Home Dashboard with today/monthly summaries and recent transactions
-- [ ] 01-03-PLAN.md — Transaction add forms, category filtering, all transactions view, and delete confirmation dialog
+- [x] 01-02-PLAN.md — Tracer bullet & Home Dashboard with today/monthly summaries and recent transactions
+- [x] 01-03-PLAN.md — Transaction add forms, category filtering, all transactions view, and delete confirmation dialog
 **Requirements:**
 - Struktur direktori feature-first dan konfigurasi TypeScript strict (tanpa mencampur React Navigation manual dengan Expo Router).
 - Lapisan database SQLite lokal dengan skema tabel transaksi (id UUID, nominal, tipe in/out, kategori, catatan opsional, tanggal, created_at, updated_at, owner_id DEFAULT NULL).
