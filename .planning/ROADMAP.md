@@ -34,7 +34,7 @@
 **Dependencies:** Phase 1
 **Plans:** 1/3 plans executed
 - [x] 02-01-PLAN.md — Repository getById/updateTransaction, test setup, native module install checkpoint, and CSV formatter utility
-- [ ] 02-02-PLAN.md — CSV export feature, toolbar UI, SDK 58 cache write, and native share sheet integration
+- [x] 02-02-PLAN.md — CSV export feature, toolbar UI, SDK 58 cache write, and native share sheet integration
 - [ ] 02-03-PLAN.md — Edit transaction feature, row action layout, edit route, and form prefill/validation/update state
 **Requirements:**
 - **Edit transaksi:** aksi edit pada baris transaksi (Daftar Transaksi dan daftar transaksi terbaru Dashboard), form edit prefill memakai kembali `AmountInput` dan `CategoryChips`, tipe transaksi tetap (`'income' | 'expense'`), validasi nominal bilangan bulat > 0 (`/^\d+$/` + `Number.isSafeInteger`) dan tanggal lokal `YYYY-MM-DD` yang valid.
