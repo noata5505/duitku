@@ -93,7 +93,7 @@ export function TransactionListScreen() {
     });
   };
 
-  const allCategories = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
+  const allCategories = Array.from(new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES]));
 
   const { totalIncome: incomeSubtotal, totalExpense: expenseSubtotal } =
     calculateTransactionSummary(transactions);
