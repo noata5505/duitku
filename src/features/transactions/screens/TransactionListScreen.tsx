@@ -26,13 +26,22 @@ export function TransactionListScreen() {
   const safeAreaInsets = useSafeAreaInsets();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [allDistinctCategories, setAllDistinctCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
   const loadTransactions = useCallback(async () => {
     try {
-      const list = await repo.list(selectedCategory ? { category: selectedCategory } : undefined);
+      const [list, allRows] = await Promise.all([
+        repo.list(selectedCategory ? { category: selectedCategory } : undefined),
+        repo.list(),
+      ]);
       setTransactions(list);
+      const standardCategories = Array.from(new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES]));
+      const customCategories = allRows
+        .map((t) => t.category)
+        .filter((c) => !standardCategories.some((sc) => sc === c));
+      setAllDistinctCategories(Array.from(new Set([...standardCategories, ...customCategories])));
     } catch (error) {
       console.error('Failed to load transactions:', error);
     }
@@ -93,7 +102,7 @@ export function TransactionListScreen() {
     });
   };
 
-  const allCategories = Array.from(new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES]));
+  const allCategories = allDistinctCategories;
 
   const { totalIncome: incomeSubtotal, totalExpense: expenseSubtotal } =
     calculateTransactionSummary(transactions);

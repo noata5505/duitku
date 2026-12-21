@@ -1,4 +1,4 @@
-import { validateAmount } from '../utils/validation';
+import { validateAmount, validateCustomCategory } from '../utils/validation';
 import { getLocalTodayDate, isValidDateString } from '../utils/date';
 import { formatIDR } from '../utils/currency';
 import { calculateTransactionSummary } from '../features/transactions/utils/summary';
@@ -28,6 +28,68 @@ describe('Validation Helpers', () => {
   test('validateAmount accepts thousands-separated input like 5.000', () => {
     expect(validateAmount('5.000')).toEqual({ isValid: true, value: 5000 });
     expect(validateAmount('1.000.000')).toEqual({ isValid: true, value: 1000000 });
+  });
+
+  test('validateCustomCategory accepts valid custom names', () => {
+    const existing = ['gaji pokok', 'freelance', 'kebutuhan', 'self-reward'];
+    expect(validateCustomCategory('Hadiah ulang tahun', existing)).toEqual({ isValid: true, value: 'Hadiah ulang tahun' });
+    expect(validateCustomCategory('Toko ABC', existing)).toEqual({ isValid: true, value: 'Toko ABC' });
+  });
+
+  test('validateCustomCategory rejects empty name', () => {
+    expect(validateCustomCategory('', [])).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Nama kategori wajib diisi',
+    });
+  });
+
+  test('validateCustomCategory rejects name longer than 30 characters', () => {
+    expect(validateCustomCategory('Nama kategori yang terlalu panjang sekali', [])).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Nama kategori maksimal 30 karakter',
+    });
+  });
+
+  test('validateCustomCategory rejects duplicate (case sensitive)', () => {
+    const existing = ['Gaji Pokok', 'freelance'];
+    expect(validateCustomCategory('Gaji Pokok', existing)).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Kategori sudah ada',
+    });
+    expect(validateCustomCategory('freelance', existing)).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Kategori sudah ada',
+    });
+    // Case different → not duplicate (case sensitive)
+    expect(validateCustomCategory('gaji pokok', existing)).toEqual({ isValid: true, value: 'gaji pokok' });
+  });
+
+  test('validateCustomCategory rejects forbidden characters', () => {
+    const existing = [];
+    expect(validateCustomCategory('a|b', existing)).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Karakter tidak diizinkan: | , ; < > " \' newline',
+    });
+    expect(validateCustomCategory('a,b', existing)).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Karakter tidak diizinkan: | , ; < > " \' newline',
+    });
+    expect(validateCustomCategory('a"b', existing)).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Karakter tidak diizinkan: | , ; < > " \' newline',
+    });
+    expect(validateCustomCategory('a\nb', existing)).toEqual({
+      isValid: false,
+      value: '',
+      error: 'Karakter tidak diizinkan: | , ; < > " \' newline',
+    });
   });
 
   test('validateAmount rejects zero and negative values', () => {

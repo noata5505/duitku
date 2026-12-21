@@ -26,7 +26,7 @@ import {
 } from '@/theme';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, TransactionType } from '@/types/transaction';
 import { getLocalTodayDate, isValidDateString } from '@/utils/date';
-import { validateAmount } from '@/utils/validation';
+import { validateAmount, validateCustomCategory } from '@/utils/validation';
 import { AmountInput } from '../components/AmountInput';
 import { CategoryChips } from '../components/CategoryChips';
 import { TransactionRepository } from '../data/TransactionRepository';
@@ -56,6 +56,8 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialType === 'income' ? INCOME_CATEGORIES[0] : initialType === 'expense' ? EXPENSE_CATEGORIES[0] : ''
   );
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
+  const [customCategoryError, setCustomCategoryError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [date, setDate] = useState(getLocalTodayDate());
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +77,17 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
         } else {
           setTransactionType(tx.type);
           setAmount(String(tx.amount));
-          setSelectedCategory(tx.category);
+          // Handle custom category: if category is not in standard list, set to 'lainnya' with custom input
+          const isCustomCategory = tx.type === 'income'
+            ? !INCOME_CATEGORIES.includes(tx.category as any)
+            : !EXPENSE_CATEGORIES.includes(tx.category as any);
+          if (isCustomCategory) {
+            setSelectedCategory('lainnya');
+            setCustomCategoryInput(tx.category);
+          } else {
+            setSelectedCategory(tx.category);
+            setCustomCategoryInput('');
+          }
           setNote(tx.note ?? '');
           setDate(tx.date);
         }
@@ -95,6 +107,8 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
   const handleTypeChange = (newType: TransactionType) => {
     if (isEditMode) return; // Immutable in edit mode
     setTransactionType(newType);
+    setCustomCategoryInput(''); // Reset custom category input
+    setCustomCategoryError(null);
     const newCategories = newType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
     // Keep category if valid for new type, otherwise reset to first
     if (!selectedCategory || !newCategories.includes(selectedCategory as any)) {
@@ -107,6 +121,7 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
 
   const handleSubmit = async () => {
     setError(null);
+    setCustomCategoryError(null);
     if (!transactionType) {
       setError('Pilih tipe transaksi terlebih dahulu.');
       return;
@@ -123,12 +138,26 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
       return;
     }
 
+    // Determine the final category value
+    let finalCategory: string;
+    if (selectedCategory === 'lainnya') {
+      const existingCategories = transactionType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      const customValidation = validateCustomCategory(customCategoryInput, existingCategories);
+      if (!customValidation.isValid) {
+        setCustomCategoryError(customValidation.error || 'Kategori custom tidak valid');
+        return;
+      }
+      finalCategory = customValidation.value;
+    } else {
+      finalCategory = selectedCategory || categories[0];
+    }
+
     try {
       setIsSubmitting(true);
       if (isEditMode && transactionId) {
         await repo.updateTransaction(transactionId, {
           amount: validation.value,
-          category: selectedCategory || categories[0],
+          category: finalCategory,
           note: note.trim() ? note.trim() : null,
           date,
         });
@@ -136,7 +165,7 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
         await repo.create({
           amount: validation.value,
           type: transactionType,
-          category: selectedCategory || categories[0],
+          category: finalCategory,
           note: note.trim() ? note.trim() : null,
           date,
         });
@@ -295,9 +324,44 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
                     onSelectCategory={(category) => {
                       if (category) {
                         setSelectedCategory(category);
+                        setCustomCategoryError(null);
+                        // Reset custom input when switching away from 'lainnya'
+                        if (category !== 'lainnya') {
+                          setCustomCategoryInput('');
+                        }
                       }
                     }}
                   />
+
+                  {/* Custom category input when 'lainnya' is selected */}
+                  {selectedCategory === 'lainnya' && (
+                    <View style={styles.customCategoryContainer}>
+                      <ThemedText variant="label" color="textSecondary">
+                        Nama Kategori Custom
+                      </ThemedText>
+                      <TextInput
+                        style={[styles.textInput, customCategoryError && styles.inputError]}
+                        value={customCategoryInput}
+                        onChangeText={(text) => {
+                          setCustomCategoryInput(text);
+                          setCustomCategoryError(null);
+                        }}
+                        placeholder="Contoh: Hadiah ulang tahun"
+                        placeholderTextColor={colors.placeholder}
+                        selectionColor={colors.accent}
+                        maxLength={30}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        accessibilityLabel="Nama kategori custom"
+                        accessibilityHint="Masukkan nama kategori Anda sendiri maksimal 30 karakter"
+                      />
+                      {customCategoryError ? (
+                        <ThemedText variant="body" color="danger" style={styles.customCategoryError}>
+                          {customCategoryError}
+                        </ThemedText>
+                      ) : null}
+                    </View>
+                  )}
                 </View>
               )}
 
@@ -427,6 +491,16 @@ const styles = StyleSheet.create({
   },
   inputGroup: {
     gap: spacing.sm,
+  },
+  customCategoryContainer: {
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  inputError: {
+    borderColor: colors.danger,
+  },
+  customCategoryError: {
+    marginTop: spacing.xs,
   },
   segmentedControl: {
     flexDirection: 'row',

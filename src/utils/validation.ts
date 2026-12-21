@@ -1,3 +1,36 @@
+/**
+ * Validasi nama kategori custom saat user memilih 'lainnya'.
+ * Aturan:
+ * - Panjang 1-30 karakter
+ * - Tidak duplikat dengan kategori yang sudah ada (case sensitive)
+ * - Tidak boleh mengandung karakter terlarang: | , ; < > " ' \n
+ */
+export function validateCustomCategory(
+  name: string,
+  existingCategories: readonly string[]
+): { isValid: boolean; value: string; error?: string } {
+  const trimmed = name.trim();
+
+  if (trimmed.length === 0) {
+    return { isValid: false, value: '', error: 'Nama kategori wajib diisi' };
+  }
+
+  if (trimmed.length > 30) {
+    return { isValid: false, value: '', error: 'Nama kategori maksimal 30 karakter' };
+  }
+
+  if (existingCategories.includes(trimmed)) {
+    return { isValid: false, value: '', error: 'Kategori sudah ada' };
+  }
+
+  const forbiddenChars = /[|,;<>"'\n]/;
+  if (forbiddenChars.test(trimmed)) {
+    return { isValid: false, value: '', error: 'Karakter tidak diizinkan: | , ; < > " \' newline' };
+  }
+
+  return { isValid: true, value: trimmed };
+}
+
 export function validateAmount(amountStr: string): { isValid: boolean; value: number; error?: string } {
   if (typeof amountStr !== 'string' || amountStr.trim().length === 0) {
     return { isValid: false, value: 0, error: 'Nominal wajib diisi' };
