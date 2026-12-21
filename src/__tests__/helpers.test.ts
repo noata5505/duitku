@@ -31,7 +31,7 @@ describe('Validation Helpers', () => {
   });
 
   test('validateCustomCategory accepts valid custom names', () => {
-    const existing = ['gaji pokok', 'freelance', 'kebutuhan', 'self-reward'];
+    const existing: readonly string[] = ['gaji pokok', 'freelance', 'kebutuhan', 'self-reward'];
     expect(validateCustomCategory('Hadiah ulang tahun', existing)).toEqual({ isValid: true, value: 'Hadiah ulang tahun' });
     expect(validateCustomCategory('Toko ABC', existing)).toEqual({ isValid: true, value: 'Toko ABC' });
   });
@@ -53,7 +53,7 @@ describe('Validation Helpers', () => {
   });
 
   test('validateCustomCategory rejects duplicate (case sensitive)', () => {
-    const existing = ['Gaji Pokok', 'freelance'];
+    const existing: readonly string[] = ['Gaji Pokok', 'freelance'];
     expect(validateCustomCategory('Gaji Pokok', existing)).toEqual({
       isValid: false,
       value: '',
@@ -69,7 +69,7 @@ describe('Validation Helpers', () => {
   });
 
   test('validateCustomCategory rejects forbidden characters', () => {
-    const existing = [];
+    const existing: readonly string[] = [];
     expect(validateCustomCategory('a|b', existing)).toEqual({
       isValid: false,
       value: '',
