@@ -54,6 +54,17 @@ Berdasarkan referensi tema gelap (dark fintech UI), berikut palet warna resmi Ua
 - **`AmountInput`**:
   - Input teks angka dengan keyboard tipe `numeric` / `number-pad`.
   - Ukuran font besar (`displayLarge`), rata tengah atau kiri dengan format mata uang "Rp" di sebelah kiri.
+  - Tampilan nominal menggunakan pemisah ribuan titik (contoh: `5.000`) agar mudah dibaca saat mengetik. State internal tetap menyimpan angka mentah (tanpa titik) untuk validasi dan penyimpanan database.
+- **Segmented Control Tipe Transaksi**:
+  - Dua tombol berdampingan: "Pemasukan" | "Keluar", satu aktif.
+  - Chip aktif menggunakan background `incomeSurface`/`expenseSurface` dengan border `income`/`expense` dan teks warna sesuai tipe.
+  - Chip tidak aktif menggunakan background `surfaceElevated` dengan border `border` dan teks `textSecondary`.
+  - Tipe wajib dipilih sebelum tombol Simpan aktif.
+- **Input Kategori Custom ("Lainnya")**:
+  - Saat chip `lainnya` dipilih, input teks muncul di bawah chip kategori.
+  - Input teks memakai `textInput` dengan `maxLength={30}`, placeholder contoh nama kategori.
+  - Error validasi ditampilkan di bawah input dengan warna `danger`.
+  - Validasi: panjang 1-30 karakter, tidak duplikat dengan kategori tetap (case sensitive), tidak ada karakter terlarang (`| , ; < > " ' newline`).
 - **Form Edit Transaksi (Fase 2)**:
   - Menggunakan kembali komponen dan token form tambah transaksi: `AmountInput`, `CategoryChips`, kartu form `surface` dengan border `border` dan radius 16px, serta `KeyboardAvoidingView` (`behavior="padding"`).
   - Judul header memakai `heading` 20 SemiBold ("Edit Pemasukan" / "Edit Pengeluaran").
