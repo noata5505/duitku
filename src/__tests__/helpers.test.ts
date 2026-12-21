@@ -25,6 +25,11 @@ describe('Validation Helpers', () => {
     expect(validateAmount(' 15000 ')).toEqual({ isValid: true, value: 15000 });
   });
 
+  test('validateAmount accepts thousands-separated input like 5.000', () => {
+    expect(validateAmount('5.000')).toEqual({ isValid: true, value: 5000 });
+    expect(validateAmount('1.000.000')).toEqual({ isValid: true, value: 1000000 });
+  });
+
   test('validateAmount rejects zero and negative values', () => {
     expect(validateAmount('0')).toEqual({
       isValid: false,

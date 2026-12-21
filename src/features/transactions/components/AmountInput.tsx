@@ -10,7 +10,20 @@ interface AmountInputProps {
   hasError?: boolean;
 }
 
+/**
+ * Format angka mentah (string digit) dengan pemisah ribuan titik.
+ * Contoh: "5000" -> "5.000", "50000" -> "50.000", "" -> ""
+ */
+function formatAmountWithSeparator(raw: string): string {
+  if (!raw) return '';
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('id-ID');
+}
+
 export function AmountInput({ value, onChangeText, hasError = false }: AmountInputProps) {
+  const displayValue = formatAmountWithSeparator(value);
+
   return (
     <View style={[styles.container, hasError && styles.containerError]}>
       <ThemedText variant="displayLarge" color="textSecondary" numeric>
@@ -18,16 +31,19 @@ export function AmountInput({ value, onChangeText, hasError = false }: AmountInp
       </ThemedText>
       <TextInput
         style={styles.input}
-        value={value}
-        onChangeText={(text) => onChangeText(text.replace(/\D/g, ''))}
+        value={displayValue}
+        onChangeText={(text) => {
+          // Strip semua non-digit (termasuk titik pemisah ribuan) lalu kirim angka mentah ke parent
+          onChangeText(text.replace(/\D/g, ''));
+        }}
         keyboardType="number-pad"
         inputMode="numeric"
         placeholder="0"
         placeholderTextColor={colors.placeholder}
         selectionColor={colors.accent}
-        maxLength={15}
+        maxLength={20}
         accessibilityLabel="Nominal dalam Rupiah"
-        accessibilityHint="Masukkan angka bulat tanpa titik atau koma"
+        accessibilityHint="Masukkan angka bulat, pemisah ribuan ditambahkan otomatis"
       />
     </View>
   );

@@ -4,13 +4,18 @@ export function validateAmount(amountStr: string): { isValid: boolean; value: nu
   }
 
   const trimmed = amountStr.trim();
-  const regex = /^\d+$/;
+  const invalidInteger = { isValid: false as const, value: 0, error: 'Nominal harus berupa angka bulat' };
 
-  if (!regex.test(trimmed)) {
-    return { isValid: false, value: 0, error: 'Nominal harus berupa angka bulat' };
+  // Angka mentah dari AmountInput, atau string dengan pemisah ribuan titik yang valid.
+  if (/^\d+$/.test(trimmed)) {
+    // sudah berupa digit
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(trimmed)) {
+    // format ribuan id-ID, titik dibuang sebelum validasi
+  } else {
+    return invalidInteger;
   }
 
-  const value = Number(trimmed);
+  const value = Number(trimmed.replace(/\./g, ''));
   if (!Number.isSafeInteger(value)) {
     return { isValid: false, value: 0, error: 'Nominal terlalu besar' };
   }
