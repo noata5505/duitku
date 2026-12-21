@@ -98,7 +98,7 @@ export function DashboardScreen() {
               styles.incomeButton,
               pressed && styles.pressed,
             ]}
-            onPress={() => router.push('/transactions/add-income')}
+            onPress={() => router.push({ pathname: '/transactions/add' as any, params: { type: 'income' } })}
             accessibilityRole="button"
             accessibilityLabel="Tambah pemasukan">
             <Ionicons name="add-circle-outline" size={20} color={colors.income} />
@@ -113,7 +113,7 @@ export function DashboardScreen() {
               styles.expenseButton,
               pressed && styles.pressed,
             ]}
-            onPress={() => router.push('/transactions/add-expense')}
+            onPress={() => router.push({ pathname: '/transactions/add' as any, params: { type: 'expense' } })}
             accessibilityRole="button"
             accessibilityLabel="Tambah pengeluaran">
             <Ionicons name="remove-circle-outline" size={20} color={colors.expense} />

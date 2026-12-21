@@ -44,15 +44,17 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
   const isEditMode = Boolean(transactionId);
   const [isLoadingTransaction, setIsLoadingTransaction] = useState(isEditMode);
   const [loadError, setLoadError] = useState(false);
-  const [transactionType, setTransactionType] = useState<TransactionType>(
-    initialType ?? 'expense'
+
+  // If initialType is provided (e.g. from Dashboard shortcut), preselect it. Otherwise null.
+  const [transactionType, setTransactionType] = useState<TransactionType | null>(
+    initialType ?? null
   );
 
-  const categories = transactionType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const categories = transactionType === 'income' ? INCOME_CATEGORIES : transactionType === 'expense' ? EXPENSE_CATEGORIES : [];
 
   const [amount, setAmount] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    initialType === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]
+    initialType === 'income' ? INCOME_CATEGORIES[0] : initialType === 'expense' ? EXPENSE_CATEGORIES[0] : ''
   );
   const [note, setNote] = useState('');
   const [date, setDate] = useState(getLocalTodayDate());
@@ -89,11 +91,27 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
     };
   }, [repo, transactionId]);
 
+  // Handle type change via Segmented Control
+  const handleTypeChange = (newType: TransactionType) => {
+    if (isEditMode) return; // Immutable in edit mode
+    setTransactionType(newType);
+    const newCategories = newType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    // Keep category if valid for new type, otherwise reset to first
+    if (!selectedCategory || !newCategories.includes(selectedCategory as any)) {
+      setSelectedCategory(newCategories[0]);
+    }
+  };
+
   const isIncome = transactionType === 'income';
   const hasAmountError = error?.startsWith('Nominal') ?? false;
 
   const handleSubmit = async () => {
     setError(null);
+    if (!transactionType) {
+      setError('Pilih tipe transaksi terlebih dahulu.');
+      return;
+    }
+
     const validation = validateAmount(amount);
     if (!validation.isValid) {
       setError(validation.error || 'Jumlah tidak valid');
@@ -144,7 +162,7 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
       }
       return isIncome ? 'Edit Pemasukan' : 'Edit Pengeluaran';
     }
-    return isIncome ? 'Tambah Pemasukan' : 'Tambah Pengeluaran';
+    return 'Tambah Transaksi';
   };
 
   return (
@@ -164,7 +182,7 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
             title={getHeaderTitle()}
             onBack={() => router.back()}
             right={
-              !isLoadingTransaction && !loadError ? (
+              isEditMode && !isLoadingTransaction && !loadError ? (
                 <View
                   style={[
                     styles.typeBadge,
@@ -216,6 +234,49 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
                 </View>
               ) : null}
 
+              {/* Segmented Control for Type Selection (Hidden or immutable in edit mode) */}
+              {!isEditMode && (
+                <View style={styles.inputGroup}>
+                  <ThemedText variant="label" color="textSecondary">
+                    Tipe Transaksi
+                  </ThemedText>
+                  <View style={styles.segmentedControl}>
+                    <Pressable
+                      style={[
+                        styles.segmentButton,
+                        transactionType === 'income' && styles.segmentButtonIncomeActive,
+                      ]}
+                      onPress={() => handleTypeChange('income')}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: transactionType === 'income' }}
+                      accessibilityLabel="Pilih Pemasukan">
+                      <ThemedText
+                        variant="body"
+                        color={transactionType === 'income' ? 'income' : 'textSecondary'}
+                        style={styles.segmentText}>
+                        Pemasukan
+                      </ThemedText>
+                    </Pressable>
+                    <Pressable
+                      style={[
+                        styles.segmentButton,
+                        transactionType === 'expense' && styles.segmentButtonExpenseActive,
+                      ]}
+                      onPress={() => handleTypeChange('expense')}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: transactionType === 'expense' }}
+                      accessibilityLabel="Pilih Pengeluaran">
+                      <ThemedText
+                        variant="body"
+                        color={transactionType === 'expense' ? 'expense' : 'textSecondary'}
+                        style={styles.segmentText}>
+                        Pengeluaran
+                      </ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+
               <View style={styles.inputGroup}>
                 <ThemedText variant="label" color="textSecondary">
                   Jumlah (Rp)
@@ -223,20 +284,22 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
                 <AmountInput value={amount} onChangeText={setAmount} hasError={hasAmountError} />
               </View>
 
-              <View style={styles.inputGroup}>
-                <ThemedText variant="label" color="textSecondary">
-                  Kategori
-                </ThemedText>
-                <CategoryChips
-                  categories={categories}
-                  selectedCategory={selectedCategory || categories[0]}
-                  onSelectCategory={(category) => {
-                    if (category) {
-                      setSelectedCategory(category);
-                    }
-                  }}
-                />
-              </View>
+              {transactionType && (
+                <View style={styles.inputGroup}>
+                  <ThemedText variant="label" color="textSecondary">
+                    Kategori
+                  </ThemedText>
+                  <CategoryChips
+                    categories={categories}
+                    selectedCategory={selectedCategory || categories[0]}
+                    onSelectCategory={(category) => {
+                      if (category) {
+                        setSelectedCategory(category);
+                      }
+                    }}
+                  />
+                </View>
+              )}
 
               <View style={styles.inputGroup}>
                 <ThemedText variant="label" color="textSecondary">
@@ -278,12 +341,12 @@ export function AddTransactionScreen({ type: initialType, transactionId }: AddTr
                 style={({ pressed }) => [
                   styles.submitButton,
                   pressed && styles.submitButtonPressed,
-                  isSubmitting && styles.submitButtonDisabled,
+                  (!transactionType || isSubmitting) && styles.submitButtonDisabled,
                 ]}
                 onPress={handleSubmit}
-                disabled={isSubmitting}
+                disabled={!transactionType || isSubmitting}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: isSubmitting }}
+                accessibilityState={{ disabled: !transactionType || isSubmitting }}
                 accessibilityLabel={isEditMode ? 'Simpan perubahan transaksi' : 'Simpan transaksi'}>
                 <ThemedText variant="subheading" color="white" style={styles.submitText}>
                   {isSubmitting
@@ -365,6 +428,31 @@ const styles = StyleSheet.create({
   inputGroup: {
     gap: spacing.sm,
   },
+  segmentedControl: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  segmentButton: {
+    flex: 1,
+    minHeight: layout.touchTargetComfortable,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.control,
+  },
+  segmentButtonIncomeActive: {
+    backgroundColor: colors.incomeSurface,
+    borderColor: colors.income,
+  },
+  segmentButtonExpenseActive: {
+    backgroundColor: colors.expenseSurface,
+    borderColor: colors.expense,
+  },
+  segmentText: {
+    fontWeight: '600',
+  },
   textInput: {
     ...typography.subheading,
     minHeight: layout.touchTargetComfortable,
@@ -392,7 +480,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentPressed,
   },
   submitButtonDisabled: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
   submitText: {
     ...tabularNums,
