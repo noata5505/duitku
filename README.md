@@ -2,6 +2,8 @@
 
 Aplikasi mobile pencatatan keuangan pribadi **offline-first** untuk Android, dibangun dengan React Native, Expo Router, TypeScript strict, dan SQLite lokal.
 
+Status: Fase 1 dan Fase 2 selesai; Fase 3 (Cloud Sync & Sharing) masih placeholder.
+
 ## Fitur
 
 ### Sudah tersedia (Fase 1)
@@ -11,7 +13,7 @@ Aplikasi mobile pencatatan keuangan pribadi **offline-first** untuk Android, dib
 - Hapus transaksi dengan dialog konfirmasi native `Alert.alert()`.
 - UI dark fintech sesuai `DESIGN.md` dengan design tokens lokal di `src/theme/`.
 
-### Direncanakan (Fase 2 — belum diimplementasikan)
+### Sudah tersedia (Fase 2)
 - **Edit transaksi:** mengubah nominal, kategori, catatan, dan tanggal transaksi yang sudah tersimpan (tipe transaksi tetap), tersedia dari baris transaksi di Daftar Transaksi dan transaksi terbaru Dashboard.
 - **Ekspor laporan:** mengekspor laporan transaksi ke file CSV (UTF-8) dari SQLite lokal sesuai filter kategori aktif atau seluruh data, lalu membagikannya melalui share sheet native Android.
 
@@ -39,7 +41,7 @@ npx jest
 ```
 
 ## Struktur Folder
-- `src/app/` — rute Expo Router (`index`, `transactions/add-income`, `transactions/add-expense`, `transactions/list`).
+- `src/app/` — rute Expo Router (`index`, `transactions/add-income`, `transactions/add-expense`, `transactions/edit`, `transactions/list`).
 - `src/features/transactions/` — fitur transaksi: `screens/`, `components/`, `data/TransactionRepository.ts`, `utils/`.
 - `src/theme/` — design tokens resmi (`tokens.ts`).
 - `src/db/database.ts` — migrasi dan inisialisasi SQLite.

@@ -3,6 +3,9 @@
 ## Vision & Scope
 UangKu adalah aplikasi mobile pencatatan keuangan pribadi yang dirancang agar mudah digunakan sehari-hari. Fase 1 sudah menyediakan pencatatan lokal offline-first (pemasukan, pengeluaran, ringkasan, filter, hapus). Fase 2 melengkapi fitur lokal dengan **Edit Transaksi** dan **Ekspor Laporan**, dengan arsitektur data yang tetap siap dikembangkan ke fitur sharing keluarga/pasangan di fase berikutnya.
 
+## Status
+Fase 1: Complete; Fase 2: Complete; Fase 3: Planned (Future).
+
 ## Core Requirements (Fase 1 MVP)
 1. **Tech Stack:** React Native, Expo Router, TypeScript strict, SQLite lokal. Jangan campur React Navigation manual dengan Expo Router; gunakan sepenuhnya routing bawaan Expo Router.
 2. **Architecture:** Repository pattern / service layer untuk akses database (UUID primary key, `created_at`, `updated_at`, dan `owner_id` diset `NULL` untuk data lokal).

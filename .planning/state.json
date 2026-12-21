@@ -4,9 +4,9 @@
   "milestone": null,
   "phases": [],
   "next": {
-    "command": "/gsd-debug",
-    "label": "Debug the blocker",
-    "reason": "Blocked · 1 blocker(s) — resolve before continuing"
+    "command": "/gsd-plan-phase 3",
+    "label": "Phase 3 — Cloud Sync & Sharing (Planned, Future)",
+    "reason": "Planned · 1 pending phase"
   },
   "updated_at": "2026-12-20T07:38:50.552Z"
 }

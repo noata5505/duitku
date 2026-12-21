@@ -1,5 +1,7 @@
 # Roadmap: UangKu Mobile App (Fase 1, 2 & 3)
 
+Referensi: [README.md](../../README.md), [PROJECT.md](PROJECT.md), [STATE.md](STATE.md), [DESIGN.md](../../DESIGN.md).
+
 ## Project Overview
 **Name:** UangKu
 **Description:** Aplikasi mobile sederhana untuk pencatatan keuangan pribadi (Fase 1: lokal dengan SQLite; Fase 2: edit transaksi & ekspor laporan CSV; Fase 3: sharing keluarga/pasangan di masa depan).
@@ -30,7 +32,7 @@
 
 ### Phase 2: Edit Transaksi & Ekspor Laporan
 **Goal:** Melengkapi fitur lokal MVP dengan kemampuan mengedit transaksi yang sudah tersimpan dan mengekspor laporan transaksi ke file CSV yang dapat dibagikan secara offline di Android.
-**Status:** In Progress
+**Status:** Complete (3/3 plans executed; verifikasi otomatis lulus, UAT perangkat direkomendasikan)
 **Dependencies:** Phase 1
 **Plans:** 3/3 plans executed
 - [x] 02-01-PLAN.md — Repository getById/updateTransaction, test setup, native module install checkpoint, and CSV formatter utility
